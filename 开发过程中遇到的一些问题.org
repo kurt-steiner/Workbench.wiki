@@ -1,0 +1,19 @@
+** coroutineScope 会在内部启动一个子协程来执行阻塞式的IO操作
+
+** about JSON parse error in sealed class
+您好，这是 Bing。我看了您的代码，发现了一些问题。
+首先，您的 =IconSerializer= 类没有必要继承 =SealedClassSerializer=，因为 =Icon= 类已经是一个 =@Serializable= 的密封类，所以它已经有了一个默认的序列化器。您可以直接使用 `Icon.serializer()` 来获取它，或者省略 =@Serializable(with = IconSerializer::class)= 注解，让编译器自动推断。
+其次，您的 =SealedClassSerializer= 类的实现有一些问题。您的 =serialize= 方法和 =deserialize= 方法都是直接调用 =serializer= 的对应方法，没有做任何额外的处理。这样的话，您的序列化器就没有任何作用，而且可能会导致一些问题。例如，当您使用 `Json.decodeFromString<WrapperIcon>(jsonString)` 时，您的 `IconSerializer` 会被用来解析 `icon` 字段，但是它并没有正确地处理密封类的多态性。它会期望 `icon` 字段的值是一个数组，而不是一个对象，因为密封类的默认序列化格式是 =[type, value]= 。这就是为什么您会收到这样的错误：
+#+begin_quote
+kotlinx.serialization.json.internal.JsonDecodingException: Unexpected JSON token at offset 26: Expected start of the array '[', but had ' ' instead at path: $.icon
+JSON input: {
+"name": "hello",
+"icon": {"type": "Word", "char": "h", "color": "#ffeccc68"}
+}
+#+end_quote
+
+如果您想要自定义密封类的序列化格式，您需要在 =serialize= 方法和 =deserialize= 方法中添加一些逻辑，来根据不同的子类类型进行编码和解码。您可以参考这个[文档](^1^)中的例子，了解如何实现一个自定义的密封类序列化器。
+
+我希望这些信息对您有帮助。如果您还有其他问题，欢迎继续提问。😊
+
+源: 与必应的对话， 2023/11/21
