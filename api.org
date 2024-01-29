@@ -1,0 +1,397 @@
+#+title: API 文档
+
+* 统一返回类型
+#+begin_src kotlin-ts
+  sealed class Response {
+      @Serializable
+      data class Ok<T: Any>(val message: String, val data: T): Response()
+      @Serializable
+      data class Err(val message: String): Response()
+  }
+#+end_src
+
+转换成 JSON 格式， Ok 类就是
+#+begin_src json
+  {
+      "message": "message",
+      "data": ...
+  }
+#+end_src
+Err 类就是只有一个 =message= 字段
+
+* Login API，产生 jwttoken
+** 模型定义
+用户模型
+#+begin_src kotlin-ts
+  @Serializable
+  class User(
+      val id: Int,
+      val name: String,
+      val roles: List<Role>,
+      val enabled: Boolean,
+      val email: String,
+      @Transient
+      val passwordHash: String? = null
+  )
+#+end_src
+
+在序列化 User 对象时，passwordHash 是不会生成到 json 中去的
+
+角色模型
+#+begin_src kotlin-ts
+  @Serializable
+  class Role(
+      val id: Int,
+      val name: String
+  )
+#+end_src
+
+** COMMENT 请求定义
+登录请求 =LoginRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class LoginRequest(
+      val username: String,
+      val passwordHash: String
+  )
+#+end_src
+
+注册请求 =PostUserRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class PostUserRequest(
+      val username: String,
+      val passwordHash: String,
+      val email: String,
+      val passwordLength: Int,
+      val enabled: Boolean
+  ) 
+#+end_src
+
+注册角色请求 =PostRoleRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class PostRoleRequest(
+      val name: String
+  )
+#+end_src
+
+更新用户请求
+#+begin_src kotlin-ts
+  @Serializable
+  class UpdateUserRequest(
+      val id: Int,
+      val username: String?,
+      val email: String?,
+      val enabled: Boolean?,
+      val passwordHash: String?,
+      val passwordLength: Int?
+  ) 
+#+end_src
+** api
+| 方法  | 路径           | 说明                            | query | body              | 返回类型                       |
+|------+---------------+--------------------------------+-------+-------------------+------------------------------|
+| POST | /authenticate | 登录                            |       | LoginRequest      | Response.Ok<{token: string}> |
+| POST | /register     | 注册用户                         |       | PostUserRequest   | Response.Ok<User>            |
+| GET  | /user         | 查找当前用户信息，需要携带 jwttoken |       |                   | Response.Ok<User>            |
+| PUT  | /user         | 更改当前用户信息，需要携带 jwttoken |       | UpdateUserRequest | Response.Ok<User>            |
+
+
+* Todolist API，需要携带 jwttoken
+** Priority 优先级
+*** 模型定义
+#+begin_src kotlin-ts
+  @Serializable
+  class Priority(
+      val id: Int,
+      val name: String,
+      val order: Int,
+      val parentid: Int
+  )
+#+end_src
+
+*** 请求定义
+添加优先级请求 =PostPriorityRequest=
+#+begin_src kotlin-ts
+@Serializable
+class PostPriorityRequest(
+    val name: String,
+    val order: Int,
+    val parentid: Int
+)
+#+end_src
+
+更新优先级请求 =UpdatePriorityRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class UpdatePriorityRequest(
+      val id: Int,
+      val name: String?,
+      val order: Int?
+  )
+#+end_src
+*** BaseURL
+=/todolist/priority=
+
+*** api
+| 方法    | 路径   | 说明      | query          | body                  | 返回类型                      |
+|--------+-------+----------+----------------+-----------------------+-----------------------------|
+| POST   | /     | 添加优先级 |                | PostPriorityRequest   | Response.Ok<Priority>       |
+| DELETE | /{id} | 删除优先级 |                |                       | Response.Ok<Unit>           |
+| PUT    | /     | 更新优先级 |                | UpdatePriorityRequest | Response.Ok<Priority>       |
+| GET    | /{id} | 查找优先级 |                |                       | Response.Ok<Priority>       |
+| GET    | /     | 查找      | taskid: number |                       | Response.Ok<List<Priority>> |
+
+** Tag 标签
+*** 模型定义
+#+begin_src kotlin-ts
+  @Serializable
+  class Tag(
+      val id: Int,
+      val name: String,
+      val parentid: Int,
+      val color: String
+  )
+#+end_src
+
+*** 请求定义
+添加标签请求 =PostTagRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class PostTagRequest(
+      val name: String,
+      val parentid: Int,
+      val color: String
+  )
+#+end_src
+
+更新标签请求 =UpdateTagRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class UpdateTagRequest(
+      val id: Int,
+      val name: String
+  )
+#+end_src
+*** BaseURL
+=/todolist/tag=
+
+*** api
+| 方法    | 路径   | 说明                   | query    | body             | 返回类型            |
+|--------+-------+-----------------------+----------+------------------+-------------------|
+| POST   | /     | 添加标签                |          | PostTagRequest   | Response.Ok<Tag>  |
+| DELETE | /{id} | 删除标签                |          |                  | Response.Ok<Unit> |
+| PUT    | /     | 更新标签                |          | UpdateTagRequest | Response.Ok<Tag>  |
+| GET    | /     | 获取匹配 parentid 的标签 | parentid |                  | Response.Ok<Tag>  |
+
+** Subtask 子任务
+*** 模型定义
+#+begin_src kotlin-ts
+  @Serializable
+  class SubTask(
+      val id: Int,
+      val index: Int,
+      val name: String,
+      val isdone: Boolean,
+      val parentid: Int
+  )
+#+end_src
+
+*** 请求定义
+添加子任务请求 =PostSubTaskRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class PostSubTaskRequest(
+      val parentid: Int,
+      val name: String
+  ) 
+#+end_src
+
+更新子任务请求 =UpdateSubTaskRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class UpdateSubTaskRequest(
+      val id: Int,
+      val name: String?,
+      val isdone: Boolean?,
+  )
+#+end_src
+
+*** BaseURL
+=/todolist/subtask/=
+*** api
+| 方法    | 路径   | 说明      | query | body                 | 返回类型               |
+|--------+-------+----------+-------+----------------------+----------------------|
+| POST   | /     | 添加子任务 |       | PostSUbTaskRequest   | Response.Ok<SubTask> |
+| DELETE | /{id} | 删除子任务 |       |                      | Response.Ok<Unit>    |
+| PUT    | /     | 更新子任务 |       | UpdateSubTaskREquest | Response.Ok<SubTask> |
+
+** Task 任务
+*** 模型定义
+#+begin_src kotlin-ts
+  @Serializable
+  class Task(
+      val id: Int,
+      val index: Int,
+      val name: String,
+      val isdone: Boolean,
+      val priority: Priority,
+      val note: String?,
+      val subtasks: List<SubTask>,
+      val expectTime: Int,
+      val finishTime: Int,
+      val deadline: LocalDateTime?,
+      val notifyTime: LocalDateTime?,
+      val tags: List<Tag>,
+      val parentid: Int,
+      val createTime: LocalDateTime,
+      val updateTime: LocalDateTime
+  )
+#+end_src
+
+*注意* json中可以通过转换 *iso8601* 格式的 string 来得到 =LocalDateTime=
+*** 请求定义
+添加任务请求 =PostTaskRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class PostTaskRequest(
+      val name: String,
+      val parentid: Int,
+      val note: String?,
+      val priority: Priority,
+      val tags: List<Tag>?,
+      val deadline: LocalDateTime?,
+      val notifyTime: LocalDateTime?,
+      val expectTime: Int
+  )
+#+end_src
+
+添加任务标签请求 =PostTaskTagRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class PostTaskTagRequest(
+      val taskid: Int,
+      val tagid: Int
+  )
+#+end_src
+
+更新任务请求 =UpdateTaskRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class UpdateTaskRequest(
+      val id: Int,
+      val name: String?,
+      val isdone: Boolean?,
+      val deadline: LocalDateTime?,
+      val notifyTime: LocalDateTime?,
+      val note: String?,
+      val priority: Priority?,
+      val expectTime: Int?,
+      val finishTime: Int?,
+      val parentid: Int?
+  )
+#+end_src
+
+*** BaseURL
+=/todolist/task/=
+*** api
+| 方法    | 路径               | 说明                   | query                         | body               | 返回类型            |
+|--------+-------------------+-----------------------+-------------------------------+--------------------+-------------------|
+| POST   | /                 | 添加任务                |                               | PostTaskRequest    | Response.Ok<Task> |
+| POST   | /tag              | 给任务添加标签           |                               | PostTaskTagRequest | Response.Ok<Unit> |
+| DELETE | /{id}             | 删除任务                |                               |                    | Response.Ok<Unit> |
+| DELETE | /deadline/{id}    | 删除任务的截止时间        |                               |                    | Response.Ok<Unit> |
+| DELETE | /tag              | 删除匹配 tagid 的标签    | taskid: number, tagid: number |                    | Response.Ok<Unit> |
+| DELETE | /notify-time/{id} | 删除匹配id的任务的提醒时间 |                               |                    | Response.Ok<Unit> |
+| PUT    | /                 | 更新任务                |                               | UpdateTaskRequest  | Response.Ok<Task> |
+| GET    | /{id}             | 查找任务                |                               |                    | Response.Ok<Task> |
+** TaskGroup 任务列表
+*** 模型定义
+#+begin_src kotlin-ts
+  @Serializable
+  class TaskGroup(
+      val id: Int,
+      val index: Int,
+      val name: String,
+      val tasks: List<Task>,
+      val createTime: LocalDateTime,
+      val updateTime: LocalDateTime,
+      val parentid: Int
+  )
+#+end_src
+*** 请求定义
+添加任务列表请求 =PostTaskGroupRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class PostTaskGroupRequest(
+      val parentid: Int,
+      val name: String,
+      val after: Int?
+  )
+#+end_src
+
+更新任务列表请求 =UpdateTaskGroupRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class UpdateTaskGroupRequest(
+      val id: Int,
+      val name: String
+  )
+#+end_src
+*** BaseURL
+=/todolist/taskgroup/=
+*** api
+| 方法    | 路径   | 说明                         | query    | body                   | 返回类型                       |
+|--------+-------+-----------------------------+----------+------------------------+------------------------------|
+| POST   | /     | 添加任务列表                   |          | PostTaskGroupRequest   | Response.Ok<TaskGroup>       |
+| DELETE | /{id} | 删除任务列表                   |          |                        | Response.Ok<Unit>            |
+| PUT    | /     | 更新任务列表                   |          | UpdateTaskGroupRequest | Response.Ok<TaskGroup>       |
+| GET    | /     | 获取匹配 parentid 的所有任务列表 | parentid |                        | Response.Ok<List<TaskGroup>> |
+| GET    | /{id} | 获取匹配 id 的任务列表          |          |                        | Response.Ok<TaskGroup>       |
+** TaskProject 任务项目
+*** 模型定义
+#+begin_src kotlin-ts
+  @Serializable
+  class TaskProject(
+      val id: Int,
+      val index: Int,
+      val name: String,
+      val avatarid: Int?,
+      val userid: Int,
+      val profile: String?,
+      val createTime: LocalDateTime,
+      val updateTime: LocalDateTime
+  )
+#+end_src
+*** 请求定义
+添加任务项目请求 =PostTaskProjectRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class PostTaskProjectRequest(
+      val userid: Int,
+      val name: String,
+      val avatarid: Int?,
+      val profile: String?
+  )
+#+end_src
+
+更新任务项目请求 =UpdateTaskProjectRequest=
+#+begin_src kotlin-ts
+  @Serializable
+  class UpdateTaskProjectRequest(
+      val id: Int,
+      val name: String?,
+      val avatarid: Int?,
+      val profile: String?
+  )
+#+end_src
+*** BaseURL
+=/todolist/taskproject=
+*** api
+| 方法    | 路径   | 说明                   | query | body                     | 返回类型                         |
+|--------+-------+-----------------------+-------+--------------------------+--------------------------------|
+| POST   | /     | 添加任务项目             |       | PostTaskProjectRequest   | Response.Ok<TaskProject>       |
+| DELETE | /{id} | 删除任务项目             |       |                          | Response.Ok<Unit>              |
+| PUT    | /     | 更新任务项目             |       | UpdateTaskProjectRequest | Response.Ok<TaskProject>       |
+| GET    | /     | 查找此用户下的所有任务项目 |       |                          | Response.Ok<List<TaskProject>> |
+| GET    | /{id} | 查找匹配id的任务项目      |       |                          | Response.Ok<TaskProject>       |
